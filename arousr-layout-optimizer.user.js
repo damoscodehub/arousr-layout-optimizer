@@ -2,7 +2,7 @@
 // @name         Arousr Layout Optimizer
 // @namespace    https://arousr.com
 // @version      1.2.1
-// @description  Removes header bar, moves blog/logout to sidebar bottom, fixes independent panel scrolling (chat route only), removes chat heading row
+// @description  Removes header bar, moves blog/logout to sidebar bottom, fixes independent panel scrolling (chat route only), removes chat heading row, responsive layout down to 700px, floating customer list in narrow mode
 // @author       damoscodehub
 // @updateURL    https://raw.githubusercontent.com/damoscodehub/arousr-layout-optimizer/main/arousr-layout-optimizer.user.js
 // @downloadURL  https://raw.githubusercontent.com/damoscodehub/arousr-layout-optimizer/main/arousr-layout-optimizer.user.js
@@ -116,6 +116,7 @@
       max-width: none !important;
       min-width: 0 !important;
       position: relative !important;
+      margin-left: 0 !important;
       transition: width 0.2s ease, min-width 0.2s ease !important;
     }
 
@@ -471,6 +472,7 @@
       max-width: none !important;
       min-width: 0 !important;
       padding-right: 0 !important;
+      display: flex !important;
     }
 
     html.alo-chat .ChatSectionMsgArea {
@@ -479,6 +481,94 @@
 
     html.alo-chat .CustomerListHeader {
       flex-shrink: 0 !important;
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       RESPONSIVE — override Bootstrap/app breakpoints
+       ════════════════════════════════════════════════════════════════ */
+
+    /* Prevent sidebar from hiding at ≤768px (app CSS does margin-left:-250px) */
+    @media (max-width: 768px) {
+      html.alo-chat #sidebar {
+        margin-left: 0 !important;
+      }
+      html.alo-chat #sidebar.active {
+        margin-left: 0 !important;
+      }
+    }
+
+    /* Keep panels side-by-side down to 700px — Bootstrap's col-12
+       would otherwise force 100% width below the lg (992px) breakpoint */
+    @media (max-width: 991.98px) and (min-width: 700px) {
+      html.alo-chat .customerlist-main-wrap {
+        flex: 1 1 33.333% !important;
+        max-width: 33.333% !important;
+        display: flex !important;
+      }
+      html.alo-chat .all-convo-main-wrap {
+        flex: 1 1 0 !important;
+        max-width: none !important;
+        display: flex !important;
+      }
+    }
+
+    /* ════════════════════════════════════════════════════════════════
+       NARROW MODE (< 700px) — customer list floats over chat
+       ════════════════════════════════════════════════════════════════ */
+    @media (max-width: 699px) {
+      html.alo-chat .ar_host_chat_frame_box {
+        position: relative !important;
+      }
+      html.alo-chat .customerlist-main-wrap {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 280px !important;
+        max-width: 280px !important;
+        min-width: 200px !important;
+        height: 100% !important;
+        z-index: 10 !important;
+        display: flex !important;
+        box-shadow: 4px 0 16px rgba(0, 0, 0, 0.4) !important;
+        transition: transform 0.25s ease !important;
+      }
+      html.alo-chat .customerlist-main-wrap.alo-cust-hidden {
+        transform: translateX(-100%) !important;
+        box-shadow: none !important;
+      }
+      html.alo-chat .all-convo-main-wrap {
+        flex: 1 1 100% !important;
+        max-width: 100% !important;
+        padding-left: 4px !important;
+        display: flex !important;
+      }
+      html.alo-chat .alo-panel-resize-handle {
+        display: none !important;
+      }
+
+      /* Toggle button for showing/hiding the customer list */
+      .alo-cust-toggle {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border: none;
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 4px;
+        cursor: pointer;
+        padding: 0;
+        color: rgba(255, 255, 255, 0.55);
+        flex-shrink: 0;
+        transition: background 0.15s, color 0.15s;
+      }
+      .alo-cust-toggle:hover {
+        background: rgba(255, 255, 255, 0.18);
+        color: white;
+      }
+    }
+    @media (min-width: 700px) {
+      .alo-cust-toggle { display: none !important; }
     }
 
     html.alo-chat .px-0.card-body {
@@ -1106,6 +1196,131 @@
     check();
   }
 
+  /* ── Narrow mode: floating customer list toggle ──────────────────── */
+
+  const SVG_CUST_LIST =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+      <path d="M9 5H7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2V7a2 2 0 0 0 -2 -2h-2"/>
+      <rect x="9" y="3" width="6" height="4" rx="2"/>
+      <line x1="9" y1="12" x2="15" y2="12"/>
+      <line x1="9" y1="16" x2="13" y2="16"/>
+    </svg>`;
+
+  /* ── Force layout: inline styles to resist any app CSS/JS ───────── */
+
+  function forceLayout() {
+    const w = window.innerWidth;
+    const custWrap = document.querySelector('.customerlist-main-wrap');
+    const chatWrap = document.querySelector('.all-convo-main-wrap');
+    const sidebar  = document.querySelector('#sidebar');
+    const handle   = document.querySelector('.alo-panel-resize-handle');
+    const html     = document.documentElement;
+
+    // Debug log (only when crossing breakpoints, every 4th call max)
+    if (w < 992) {
+      const custStyle = custWrap ? getComputedStyle(custWrap) : null;
+      console.log(`[ALO] forceLayout w=${w} narrow=${w < 700} cust-flex=${custStyle?.flex} cust-maxW=${custStyle?.maxWidth} cust-display=${custStyle?.display}`);
+    }
+
+    // ── Sidebar: never hide at narrow widths ──
+    if (sidebar) {
+      sidebar.style.setProperty('margin-left', w <= 768 ? '0' : '', 'important');
+    }
+
+    const narrow = w < 700;
+
+    // ── Middle range (700–991): force panels side-by-side ──
+    if (!narrow && w < 992) {
+      if (custWrap) {
+        custWrap.style.flex      = '1 1 33.333%';
+        custWrap.style.maxWidth  = '33.333%';
+        custWrap.style.display   = 'flex';
+        custWrap.style.position  = '';
+        custWrap.style.width     = '';
+        custWrap.style.zIndex    = '';
+        custWrap.style.boxShadow = '';
+        custWrap.style.transform = '';
+      }
+      if (chatWrap) {
+        chatWrap.style.flex      = '1 1 0';
+        chatWrap.style.maxWidth  = 'none';
+        chatWrap.style.display   = 'flex';
+        chatWrap.style.paddingLeft = '';
+      }
+      if (handle) {
+        handle.style.display     = '';
+      }
+    }
+
+    // ── Narrow mode (< 700) ──
+    if (narrow) {
+      if (custWrap) {
+        custWrap.style.position  = 'absolute';
+        custWrap.style.top       = '0';
+        custWrap.style.left      = '0';
+        custWrap.style.width     = '280px';
+        custWrap.style.maxWidth  = '280px';
+        custWrap.style.minWidth  = '200px';
+        custWrap.style.height    = '100%';
+        custWrap.style.zIndex    = '10';
+      }
+      if (chatWrap) {
+        chatWrap.style.flex      = '1 1 100%';
+        chatWrap.style.maxWidth  = '100%';
+        chatWrap.style.display   = 'flex';
+        chatWrap.style.paddingLeft = '4px';
+      }
+      if (handle) {
+        handle.style.display     = 'none';
+      }
+    }
+
+    // ── Toggle button injection (narrow only) ──
+    if (narrow && custWrap && !document.querySelector('.alo-cust-toggle')) {
+      const headAction = document.querySelector('.ar-chat-head-right-action');
+      const hostDp = document.querySelector('.host-dp');
+      if (hostDp && !hostDp.querySelector('.alo-cust-toggle')) {
+        const btn = document.createElement('button');
+        btn.className = 'alo-cust-toggle';
+        btn.innerHTML = SVG_CUST_LIST;
+        btn.title = 'Toggle customer list';
+        const titleArea = hostDp.querySelector('.ar-chat-head-left-info');
+        if (titleArea) {
+          hostDp.insertBefore(btn, titleArea);
+        } else {
+          hostDp.prepend(btn);
+        }
+        btn.addEventListener('click', () => {
+          custWrap.classList.toggle('alo-cust-hidden');
+        });
+      }
+    }
+
+    // ── Sync html class and hidden state ──
+    html.classList.toggle('alo-narrow', narrow);
+    if (custWrap && !narrow) custWrap.classList.remove('alo-cust-hidden');
+  }
+
+  // Attach ResizeObserver to the frame box once it exists (catches React re-renders)
+  if (!window.__aloFrameObs && document.querySelector('.ar_host_chat_frame_box')) {
+    window.__aloFrameObs = new ResizeObserver(() => { forceLayout(); });
+    window.__aloFrameObs.observe(document.querySelector('.ar_host_chat_frame_box'));
+  }
+
+  // Run on resize (throttled)
+  let layoutRaf = false;
+  window.addEventListener('resize', () => {
+    if (layoutRaf) return;
+    layoutRaf = true;
+    requestAnimationFrame(() => {
+      layoutRaf = false;
+      forceLayout();
+    });
+  });
+
   /* ── MutationObserver ──────────────────────────────────────────────── */
 
   let rafPending = false;
@@ -1121,15 +1336,19 @@
       if (!document.querySelector('.type_msg[data-alo-resize-done]')) injectResizeHandle();
       if (!document.querySelector('.ar_host_chat_frame_box[data-alo-panel-resize-done]')) injectPanelResizeHandle();
       setupChatHeaderOverflow();
+      forceLayout();
     });
   }).observe(document.body, { childList: true, subtree: true });
 
   /* ── Boot ──────────────────────────────────────────────────────────── */
 
   if (document.readyState === 'complete') {
-    setTimeout(() => { injectSidebarButtons(); injectSidebarToggle(); injectResizeHandle(); injectPanelResizeHandle(); setupChatHeaderOverflow(); }, 700);
+    setTimeout(() => { injectSidebarButtons(); injectSidebarToggle(); injectResizeHandle(); injectPanelResizeHandle(); setupChatHeaderOverflow(); forceLayout(); }, 700);
   } else {
-    window.addEventListener('load', () => setTimeout(() => { injectSidebarButtons(); injectSidebarToggle(); injectResizeHandle(); injectPanelResizeHandle(); setupChatHeaderOverflow(); }, 700));
+    window.addEventListener('load', () => setTimeout(() => { injectSidebarButtons(); injectSidebarToggle(); injectResizeHandle(); injectPanelResizeHandle(); setupChatHeaderOverflow(); forceLayout(); }, 700));
   }
+
+  /* ── Safety net: re-apply layout every 2s to catch any app re-renders ── */
+  setInterval(forceLayout, 2000);
 
 })();
