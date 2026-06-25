@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Arousr Layout Optimizer
 // @namespace    https://arousr.com
-// @version      1.0.0
+// @version      1.2.0
 // @description  Removes header bar, moves blog/logout to sidebar bottom, fixes independent panel scrolling (chat route only), removes chat heading row
 // @author       damoscodehub
 // @updateURL    https://raw.githubusercontent.com/damoscodehub/arousr-layout-optimizer/main/arousr-layout-optimizer.user.js
@@ -96,6 +96,8 @@
     /* Main row: sidebar + content, fills the now-headerless viewport */
     html.alo-chat .wrapper {
       height: 100vh !important;
+      min-height: 0 !important;
+      min-width: 0 !important;
       overflow: hidden !important;
       display: flex !important;
       flex-wrap: nowrap !important;
@@ -111,6 +113,7 @@
       flex-grow: 0 !important;
       flex-basis: auto !important;
       max-width: none !important;
+      min-width: 0 !important;
       position: relative !important;
       transition: width 0.2s ease, min-width 0.2s ease !important;
     }
@@ -408,6 +411,7 @@
       overflow: hidden !important;
       display: flex !important;
       flex-direction: column !important;
+      min-width: 0 !important;
     }
 
     html.alo-chat .minDeskTopHeight {
@@ -416,12 +420,14 @@
       display: flex !important;
       flex-direction: column !important;
       height: 100% !important;
+      min-width: 0 !important;
     }
 
     /* Main chat frame row (customer list + chat panel) */
     html.alo-chat .ar_host_chat_frame_box {
       flex: 1 1 auto !important;
       min-height: 0 !important;
+      min-width: 0 !important;
       overflow: hidden !important;
       align-items: stretch !important;
       flex-wrap: nowrap !important;
@@ -436,11 +442,14 @@
       padding-right: 0 !important;
     }
 
-    /* Lock customer list to 33% — prevents Bootstrap col-lg→col-12 responsive stacking
-       and keeps the chat column right edge anchored to the viewport right at all widths */
+    /* Customer list: ideally 33% but can shrink at narrow widths.
+       Prevents Bootstrap col-lg→col-12 responsive stacking.
+       flex-shrink:1 allows the list to give up space when the viewport is narrow;
+       min-width:160px prevents it from becoming unusably thin. */
     html.alo-chat .customerlist-main-wrap {
-      flex: 0 0 33.333% !important;
+      flex: 1 1 33.333% !important;
       max-width: 33.333% !important;
+      min-width: 160px !important;
       height: 100% !important;
       overflow: hidden !important;
     }
