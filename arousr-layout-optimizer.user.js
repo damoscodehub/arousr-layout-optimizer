@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Arousr Layout Optimizer
 // @namespace    https://arousr.com
-// @version      1.2.1
+// @version      1.2.3
 // @description  Removes header bar, moves blog/logout to sidebar bottom, fixes independent panel scrolling (chat route only), removes chat heading row, responsive layout down to 700px, floating customer list in narrow mode
 // @author       damoscodehub
 // @updateURL    https://raw.githubusercontent.com/damoscodehub/arousr-layout-optimizer/main/arousr-layout-optimizer.user.js
@@ -460,6 +460,8 @@
 
     html.alo-chat .ChatSectionCustList {
       height: 100% !important;
+      width: 100% !important;
+      max-width: 100% !important;
       overflow: hidden !important;
       display: flex !important;
       flex-direction: column !important;
@@ -1277,6 +1279,7 @@
     }
 
     const narrow = w < 700;
+    const frameBox = document.querySelector('.ar_host_chat_frame_box');
 
     // ── Middle range (700–991): clear narrow-mode overrides ──
     //   CSS !important rules handle flex/max-width/display, so we never touch
@@ -1354,6 +1357,21 @@
       msgArea.style.setProperty('min-height',  '0',            'important');
       msgArea.style.setProperty('max-height',  'none',         'important');
       msgArea.style.setProperty('flex-grow',   '0',            'important');
+    }
+
+    // ── Force ChatSectionCustList to fill parent width/height (handle resizes
+    //     the outer .customerlist-main-wrap, but the inner card may not stretch).
+    const custCard = document.querySelector('.ChatSectionCustList');
+    const frameH = frameBox?.offsetHeight || 0;
+    if (custWrap && !narrow) {
+      custWrap.style.setProperty('height',     frameH + 'px', 'important');
+      custWrap.style.setProperty('max-height', 'none',        'important');
+    }
+    if (custCard) {
+      custCard.style.setProperty('width',      '100%',        'important');
+      custCard.style.setProperty('max-width',  '100%',        'important');
+      custCard.style.setProperty('height',     frameH + 'px', 'important');
+      custCard.style.setProperty('max-height', 'none',        'important');
     }
 
     // ── Sync html class and hidden/collapsed state ──
