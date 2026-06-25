@@ -252,6 +252,7 @@
       flex-shrink: 0;
       width: 5px;
       cursor: col-resize;
+      pointer-events: auto;
       background: transparent;
       transition: background 0.15s;
       align-self: stretch;
@@ -473,10 +474,12 @@
       min-width: 0 !important;
       padding-right: 0 !important;
       display: flex !important;
+      flex-direction: column !important;
     }
 
     html.alo-chat .ChatSectionMsgArea {
       margin: 0 !important;
+      max-height: none !important;
     }
 
     html.alo-chat .CustomerListHeader {
@@ -522,11 +525,12 @@
       html.alo-chat .customerlist-main-wrap {
         position: absolute !important;
         top: 0 !important;
+        bottom: 0 !important;
         left: 0 !important;
         width: 280px !important;
         max-width: 280px !important;
+        max-height: none !important;
         min-width: 200px !important;
-        height: 100% !important;
         z-index: 10 !important;
         display: flex !important;
         box-shadow: 4px 0 16px rgba(0, 0, 0, 0.4) !important;
@@ -594,7 +598,7 @@
 
     /* ── Chat message panel ── */
     html.alo-chat .write-footer.card-body {
-      height: 100% !important;
+      flex: 1 1 0 !important;
       overflow: hidden !important;
       display: flex !important;
       flex-direction: column !important;
@@ -684,6 +688,18 @@
     .alo-resize-handle:hover::after,
     .alo-resize-handle.alo-dragging::after {
       background: rgba(255, 255, 255, 0.38);
+    }
+
+    /* ── Chat toggle: hide customer list, let chat fill all space ── */
+    html.alo-chat .customerlist-main-wrap.alo-cust-collapsed {
+      display: none !important;
+    }
+    html.alo-chat .customerlist-main-wrap.alo-cust-collapsed ~ .alo-panel-resize-handle {
+      display: none !important;
+    }
+    html.alo-chat .customerlist-main-wrap.alo-cust-collapsed ~ .all-convo-main-wrap {
+      flex: 1 1 100% !important;
+      max-width: 100% !important;
     }
   `;
   document.head.appendChild(styleEl);
@@ -1087,26 +1103,31 @@
     // Recompute custCol pixel width when the frame box resizes (sidebar fold/unfold)
     new ResizeObserver(() => {
       if (custRatio === null) return;
-      const handleW  = handle.offsetWidth;
-      const totalW   = frameBox.offsetWidth;
-      const newCust  = Math.round(totalW * custRatio);
-      const clamped  = Math.max(160, Math.min(totalW - handleW - 250, newCust));
-      applyCustWidth(clamped);
+      const totalW  = frameBox.offsetWidth;
+      const newCust = Math.max(160, Math.round(totalW * custRatio));
+      applyCustWidth(newCust);
     }).observe(frameBox);
 
     handle.addEventListener('mousedown', e => {
+      console.log('[ALO] mousedown on handle');
       e.preventDefault();
-      const startX    = e.clientX;
-      const startCust = custCol.offsetWidth;
-      const handleW   = handle.offsetWidth;
+      const handleW = handle.offsetWidth;
+      let dragN = 0;
 
       document.body.style.userSelect = 'none';
       document.body.style.cursor     = 'col-resize';
       handle.classList.add('alo-dragging');
 
       function onMove(ev) {
-        const totalW  = frameBox.offsetWidth;
-        const newCust = Math.max(160, Math.min(totalW - handleW - 250, startCust + ev.clientX - startX));
+        const totalW   = frameBox.offsetWidth;
+        const frameL   = frameBox.getBoundingClientRect().left;
+        const mouseX   = ev.clientX - frameL;
+        const newCust  = Math.max(160, mouseX);
+        console.log('[ALO] onMove mouseX', mouseX, 'newCust', newCust);
+        if (++dragN % 5 === 0) {
+          const custCS = getComputedStyle(custCol);
+          console.log('[ALO-DRAG] mouseX', mouseX, 'newCust', newCust, 'custFlex', custCS.flex, 'custMaxW', custCS.maxWidth, 'custOffW', custCol.offsetWidth);
+        }
         custRatio = newCust / totalW;
         applyCustWidth(newCust);
       }
@@ -1211,7 +1232,32 @@
 
   /* ── Force layout: inline styles to resist any app CSS/JS ───────── */
 
+  /* ── Chat sidebar toggle: hide/show customer list ─────────────────── */
+
+  function setupChatToggle() {
+    const sidebar = document.querySelector('#sidebar .sidebar-body');
+    if (!sidebar) return;
+    sidebar.querySelectorAll('a').forEach(a => {
+      const href = a.getAttribute('href');
+      if (!href || !href.endsWith('/chat') || a.dataset.aloChatDone) return;
+      a.dataset.aloChatDone = '1';
+      a.addEventListener('click', e => {
+        if (!isChat()) return;
+        e.preventDefault();
+        const custWrap = document.querySelector('.customerlist-main-wrap');
+        if (!custWrap) return;
+        if (window.innerWidth < 700) {
+          custWrap.classList.toggle('alo-cust-hidden');
+        } else {
+          custWrap.classList.toggle('alo-cust-collapsed');
+        }
+      });
+    });
+  }
+
   function forceLayout() {
+    // Don't run during panel resize drag
+    if (document.querySelector('.alo-panel-resize-handle.alo-dragging')) return;
     const w = window.innerWidth;
     const custWrap = document.querySelector('.customerlist-main-wrap');
     const chatWrap = document.querySelector('.all-convo-main-wrap');
@@ -1232,22 +1278,22 @@
 
     const narrow = w < 700;
 
-    // ── Middle range (700–991): force panels side-by-side ──
+    // ── Middle range (700–991): clear narrow-mode overrides ──
+    //   CSS !important rules handle flex/max-width/display, so we never touch
+    //   those here — doing so would strip the resize handle's !important.
     if (!narrow && w < 992) {
       if (custWrap) {
-        custWrap.style.flex      = '1 1 33.333%';
-        custWrap.style.maxWidth  = '33.333%';
-        custWrap.style.display   = 'flex';
         custWrap.style.position  = '';
         custWrap.style.width     = '';
         custWrap.style.zIndex    = '';
         custWrap.style.boxShadow = '';
         custWrap.style.transform = '';
+        custWrap.style.top       = '';
+        custWrap.style.bottom    = '';
+        custWrap.style.left      = '';
+        custWrap.style.minWidth  = '';
       }
       if (chatWrap) {
-        chatWrap.style.flex      = '1 1 0';
-        chatWrap.style.maxWidth  = 'none';
-        chatWrap.style.display   = 'flex';
         chatWrap.style.paddingLeft = '';
       }
       if (handle) {
@@ -1260,17 +1306,14 @@
       if (custWrap) {
         custWrap.style.position  = 'absolute';
         custWrap.style.top       = '0';
+        custWrap.style.bottom    = '0';
         custWrap.style.left      = '0';
         custWrap.style.width     = '280px';
         custWrap.style.maxWidth  = '280px';
         custWrap.style.minWidth  = '200px';
-        custWrap.style.height    = '100%';
         custWrap.style.zIndex    = '10';
       }
       if (chatWrap) {
-        chatWrap.style.flex      = '1 1 100%';
-        chatWrap.style.maxWidth  = '100%';
-        chatWrap.style.display   = 'flex';
         chatWrap.style.paddingLeft = '4px';
       }
       if (handle) {
@@ -1299,9 +1342,24 @@
       }
     }
 
-    // ── Sync html class and hidden state ──
+    // ── Force ChatSectionMsgArea to fill remaining parent height ──
+    //   Uses explicit pixel height + flex-basis:auto so the card's height is
+    //   respected (instead of relying on percentage / flex-grow, which
+    //   breaks when the resolved height isn't "definite" in the browser).
+    const msgArea = document.querySelector('.ChatSectionMsgArea');
+    if (msgArea && msgArea.parentElement) {
+      const parentH = msgArea.parentElement.offsetHeight;
+      msgArea.style.setProperty('flex-basis',  'auto',        'important');
+      msgArea.style.setProperty('height',      parentH + 'px', 'important');
+      msgArea.style.setProperty('min-height',  '0',            'important');
+      msgArea.style.setProperty('max-height',  'none',         'important');
+      msgArea.style.setProperty('flex-grow',   '0',            'important');
+    }
+
+    // ── Sync html class and hidden/collapsed state ──
     html.classList.toggle('alo-narrow', narrow);
     if (custWrap && !narrow) custWrap.classList.remove('alo-cust-hidden');
+    if (custWrap && narrow)  custWrap.classList.remove('alo-cust-collapsed');
   }
 
   // Attach ResizeObserver to the frame box once it exists (catches React re-renders)
@@ -1336,6 +1394,7 @@
       if (!document.querySelector('.type_msg[data-alo-resize-done]')) injectResizeHandle();
       if (!document.querySelector('.ar_host_chat_frame_box[data-alo-panel-resize-done]')) injectPanelResizeHandle();
       setupChatHeaderOverflow();
+      setupChatToggle();
       forceLayout();
     });
   }).observe(document.body, { childList: true, subtree: true });
@@ -1343,9 +1402,9 @@
   /* ── Boot ──────────────────────────────────────────────────────────── */
 
   if (document.readyState === 'complete') {
-    setTimeout(() => { injectSidebarButtons(); injectSidebarToggle(); injectResizeHandle(); injectPanelResizeHandle(); setupChatHeaderOverflow(); forceLayout(); }, 700);
+    setTimeout(() => { injectSidebarButtons(); injectSidebarToggle(); injectResizeHandle(); injectPanelResizeHandle(); setupChatHeaderOverflow(); setupChatToggle(); forceLayout(); }, 700);
   } else {
-    window.addEventListener('load', () => setTimeout(() => { injectSidebarButtons(); injectSidebarToggle(); injectResizeHandle(); injectPanelResizeHandle(); setupChatHeaderOverflow(); forceLayout(); }, 700));
+    window.addEventListener('load', () => setTimeout(() => { injectSidebarButtons(); injectSidebarToggle(); injectResizeHandle(); injectPanelResizeHandle(); setupChatHeaderOverflow(); setupChatToggle(); forceLayout(); }, 700));
   }
 
   /* ── Safety net: re-apply layout every 2s to catch any app re-renders ── */
