@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Arousr Layout Optimizer
 // @namespace    https://arousr.com
-// @version      1.2.0
+// @version      1.2.1
 // @description  Removes header bar, moves blog/logout to sidebar bottom, fixes independent panel scrolling (chat route only), removes chat heading row
 // @author       damoscodehub
 // @updateURL    https://raw.githubusercontent.com/damoscodehub/arousr-layout-optimizer/main/arousr-layout-optimizer.user.js
@@ -100,6 +100,7 @@
       min-width: 0 !important;
       overflow: hidden !important;
       display: flex !important;
+      flex-direction: row !important;
       flex-wrap: nowrap !important;
     }
 
@@ -430,6 +431,7 @@
       min-width: 0 !important;
       overflow: hidden !important;
       align-items: stretch !important;
+      flex-direction: row !important;
       flex-wrap: nowrap !important;
       height: 100% !important;
       margin: 0 !important;
